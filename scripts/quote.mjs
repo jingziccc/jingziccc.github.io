@@ -8,25 +8,29 @@ const options = {
   headers: { 'Cache-Control': 'no-cache' },
 }
 const matchesDate = (d) => /^\d{4}-\d\d-\d\d$/.test(d) && Number.isFinite(Date.parse(d))
+const verified = (q) => {
+  if (
+    !matchesDate(q?.tradeDate) ||
+    !Number.isSafeInteger(q.price) ||
+    q.price <= 0 ||
+    q.price > 100000000 ||
+    !Number.isFinite(Date.parse(q.collected))
+  )
+    return
+  return { price: q.price, tradeDate: q.tradeDate, collected: q.collected }
+}
 const saved = async () => {
   let best
   try {
-    best = JSON.parse(await readFile(output, 'utf8'))
+    best = verified(JSON.parse(await readFile(output, 'utf8')))
   } catch {}
-  if (process.env.GITHUB_ACTIONS === 'true') {
+  // A new build directory is empty even when the public demo has a valid last quote.
+  if (!best || process.env.GITHUB_ACTIONS === 'true') {
     try {
       const resp = await fetch(fromSite, { ...options, signal: AbortSignal.timeout(7000) })
       if (resp.ok) {
-        const q = await resp.json()
-        if (
-          matchesDate(q.tradeDate) &&
-          Number.isSafeInteger(q.price) &&
-          q.price > 0 &&
-          Number.isFinite(Date.parse(q.collected)) &&
-          (!best || q.collected > best.collected)
-        ) {
-          best = { price: q.price, tradeDate: q.tradeDate, collected: q.collected }
-        }
+        const q = verified(await resp.json())
+        if (q && (!best || q.collected > best.collected)) best = q
       }
     } catch {}
   }
