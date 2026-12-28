@@ -1,4 +1,4 @@
-name: Publish dashboard
+name: Publish Jinshi
 on:
   push:
     branches: [main]
